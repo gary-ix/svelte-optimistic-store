@@ -6,7 +6,14 @@
 
 <div class="counterer">
   {#if counter.status === "loading"}
-    <p>Loading counter...</p>
+    {#if counter.retrying}
+      <p class="retrying">
+        Retrying... (attempt {counter.attempt}/{counter.maxAttempts})
+      </p>
+      <p class="error">{counter.error.message}</p>
+    {:else}
+      <p>Loading counter...</p>
+    {/if}
   {:else if counter.status === "error"}
     <p>Error: {counter.error.message}</p>
   {:else}
@@ -107,5 +114,9 @@
 
   .error {
     color: #d9534f;
+  }
+
+  .retrying {
+    color: #f0ad4e;
   }
 </style>

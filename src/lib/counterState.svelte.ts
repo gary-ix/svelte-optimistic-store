@@ -4,15 +4,15 @@ const fakeApi = {
   serverCount: 0,
   delay: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
   maybeFail() {
-    if (Math.random() < 0.3) throw new Error("Server error");
+    if (Math.random() < 0.5) throw new Error("Server error");
   },
   async fetch() {
-    await this.delay(300);
+    await this.delay(200);
     this.maybeFail();
     return this.serverCount;
   },
   async update(n: number) {
-    await this.delay(800);
+    await this.delay(200);
     this.maybeFail();
     this.serverCount = n;
     return this.serverCount;
