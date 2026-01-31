@@ -1,47 +1,140 @@
-# Svelte + TS + Vite
+# Svelte 5 Optimistic Store
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+A demonstration of optimistic updates with retry logic and error handling in Svelte 5, featuring a generic reactive store built entirely on Svelte 5 runes.
 
-## Recommended IDE Setup
+![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+## Overview
 
-## Need an official Svelte framework?
+This project shows two counter implementations side-by-side:
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+- **Optimistic Store Counter** — Updates the UI immediately, syncs with a (fake) server in the background, and rolls back on failure. Includes retry with exponential backoff, loading/error states, and derived computations.
+- **Simple Runes Counter** — A pure local-state counter using only `$state` and `$derived` for comparison.
 
-## Technical considerations
+The core of the project is a **generic `Store` class** that can be adapted for any data type, not just counters.
 
-**Why use this over SvelteKit?**
+## How It Works
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+### Optimistic Update Flow
 
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from "svelte/store";
-export default writable(0);
 ```
+User clicks +1
+  → UI updates immediately (optimistic)
+  → Request sent to server
+     ├─ Success: keep the new value
+     └─ Failure: rollback to previous value, show error
+```
+
+### Retry with Exponential Backoff
+
+When the initial data fetch fails, the store retries automatically:
+
+- Configurable max attempts (default: 3)
+- Delay doubles each attempt: `min(1000ms * 2^attempt, 30000ms)`
+- UI shows retry progress with attempt count
+
+### The Fake API
+
+A simulated server with a **50% failure rate** and **200ms latency** makes it easy to observe how the store handles errors, rollbacks, and retries without any backend setup.
+
+## The `Store` Class
+
+```typescript
+import { Store } from './lib/optimisticStore.svelte';
+
+const counterStore = new Store({
+  // Initial data fetch
+  fetch: () => api.getCount(),
+
+  // Define mutations — each gets the current data and a mutate helper
+  mutations: (data, mutate) => ({
+    increment: () => mutate(data + 1, (n) => api.update(n)),
+    decrement: () => mutate(data - 1, (n) => api.update(n)),
+    reset:     () => mutate(0, (n) => api.update(n)),
+  }),
+
+  // Derived values — recomputed reactively when data changes
+  derived: (data) => ({
+    double: data * 2,
+    quad:   data * 4,
+    isEven: data % 2 === 0,
+  }),
+
+  // Optional callbacks
+  onError:  (error) => console.error(error),
+  onUpdate: (data)  => console.log('updated', data),
+});
+```
+
+### Type Parameters
+
+```typescript
+Store<T, M, D>
+```
+
+| Parameter | Description |
+|-----------|-------------|
+| `T` | Data type (e.g. `number`) |
+| `M` | Mutation methods object |
+| `D` | Derived values object |
+
+### State Machine
+
+The store exposes a discriminated union state for type-safe consumption:
+
+```
+loading → ready
+loading → loading (retrying) → ready
+loading → loading (retrying) → error
+ready   → ready (updating: true) → ready
+ready   → ready (updating: true) → ready (error, rolled back)
+```
+
+| Status | Fields |
+|--------|--------|
+| `loading` | `retrying: false` |
+| `loading` (retry) | `retrying: true`, `attempt`, `maxAttempts`, `error` |
+| `error` | `error` |
+| `ready` | `data`, `updating`, `syncing`, `error`, + mutations + derived |
+
+## Project Structure
+
+```
+src/
+├── App.svelte                        Main layout with side-by-side counters
+├── main.ts                           Entry point
+├── app.css                           Global styles (dark theme)
+└── lib/
+    ├── optimisticStore.svelte.ts     Generic optimistic store
+    ├── counterState.svelte.ts        Counter store instance + fake API
+    ├── Counter.svelte                Optimistic counter component
+    └── SimpleCounter.svelte          Pure runes counter component
+```
+
+## Getting Started
+
+```bash
+# Install dependencies
+npm install
+
+# Start dev server
+npm run dev
+
+# Type check
+npm run check
+
+# Build for production
+npm run build
+```
+
+## Tech Stack
+
+- [Svelte 5](https://svelte.dev) — Runes (`$state`, `$derived`) for reactive state
+- [TypeScript](https://www.typescriptlang.org) — Full type safety with discriminated unions
+- [Vite](https://vite.dev) — Dev server and bundler
+
+## License
+
+MIT
