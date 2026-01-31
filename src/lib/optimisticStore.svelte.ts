@@ -3,7 +3,7 @@ type Mutate<T> = (
   persist: (data: T) => Promise<T>,
 ) => Promise<void>;
 
-export type State<T, M = object> =
+export type State<T, M = object, D = object> =
   | { status: "loading" }
   | { status: "error"; error: Error }
   | ({
@@ -12,19 +12,26 @@ export type State<T, M = object> =
       updating: boolean;
       syncing: boolean;
       error: string | null;
-    } & M);
+    } & M &
+      D);
 
 export class Store<
   T,
   M extends Record<string, unknown> = Record<string, never>,
+  D extends Record<string, unknown> = Record<string, never>,
 > {
   private _state = $state<State<T>>({ status: "loading" });
   private _mutations: (data: T, mutate: Mutate<T>) => M;
+  private _derived: ((data: T) => D) | undefined;
 
-  get state(): State<T, M> {
+  get state(): State<T, M, D> {
     const s = this._state;
     if (s.status !== "ready") return s;
-    return { ...s, ...this._mutations(s.data, (n, p) => this._mutate(n, p)) };
+    return {
+      ...s,
+      ...this._mutations(s.data, (n, p) => this._mutate(n, p)),
+      ...(this._derived?.(s.data) as D),
+    };
   }
 
   private _onError?: (error: Error, previous: T) => void;
@@ -33,10 +40,12 @@ export class Store<
   constructor(opts: {
     fetch: () => Promise<T>;
     mutations: (data: T, mutate: Mutate<T>) => M;
+    derived?: (data: T) => D;
     onError?: (error: Error, previous: T) => void;
     onUpdate?: (data: T) => void;
   }) {
     this._mutations = opts.mutations;
+    this._derived = opts.derived;
     this._onError = opts.onError;
     this._onUpdate = opts.onUpdate;
     opts

@@ -10,8 +10,11 @@
   {:else if counter.status === "error"}
     <p>Error: {counter.error.message}</p>
   {:else}
-    <h2>counter: {counter.data}</h2>
+    <h2 class:even={counter.isEven}>counter: {counter.data}</h2>
     <h3>Double: {counter.data * 2}</h3>
+    <h3>Double Derived: {counter.double}</h3>
+    <h3>Quad Derived: {counter.quad}</h3>
+    <h3>Is Even: {counter.isEven}</h3>
 
     <div class="buttons">
       <button onclick={counter.decrement} disabled={counter.updating}>-1</button
@@ -21,15 +24,17 @@
       >
     </div>
 
-    {#if counter.error}
-      <p class="status error">{counter.error}</p>
-    {/if}
-    {#if counter.updating}
-      <p class="status pending">Updating...</p>
-    {/if}
-    {#if counter.syncing}
-      <p class="status fetching">Syncing with server...</p>
-    {/if}
+    <div class="status-container">
+      {#if counter.error}
+        <p class="status error">{counter.error}</p>
+      {/if}
+      {#if counter.updating}
+        <p class="status pending">Updating...</p>
+      {/if}
+      {#if counter.syncing}
+        <p class="status fetching">Syncing with server...</p>
+      {/if}
+    </div>
   {/if}
 </div>
 
@@ -39,11 +44,17 @@
     flex-direction: column;
     align-items: center;
     gap: 0.5rem;
+    min-height: 220px;
   }
 
   h2 {
     font-size: 2rem;
     margin: 0;
+    color: white;
+  }
+
+  h2.even {
+    color: gold;
   }
 
   h3 {
@@ -75,6 +86,10 @@
   button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .status-container {
+    min-height: 1.5rem;
   }
 
   .status {

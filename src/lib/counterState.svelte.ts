@@ -4,7 +4,7 @@ const fakeApi = {
   serverCount: 0,
   delay: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
   maybeFail() {
-    if (Math.random() < 0.001) throw new Error("Server error");
+    if (Math.random() < 0.3) throw new Error("Server error");
   },
   async fetch() {
     await this.delay(300);
@@ -26,6 +26,11 @@ export const counterStore = new Store({
     decrement: () => mutate(data - 1, (n) => fakeApi.update(n)),
     reset: () => mutate(0, (n) => fakeApi.update(n)),
   }),
+  derived: (data) => ({
+    double: data * 2,
+    quad: data * 4,
+    isEven: data % 2 === 0,
+  }),
   onError: (error) => {
     console.error(error);
   },
@@ -33,5 +38,3 @@ export const counterStore = new Store({
     console.log("update", data);
   },
 });
-
-// export const counter = $derived(counterStore.state);
