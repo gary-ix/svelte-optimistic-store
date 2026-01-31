@@ -1,23 +1,19 @@
 <script lang="ts">
-  import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
-  import Counter from './lib/Counter.svelte';
-
-  const queryClient = new QueryClient();
+  import Counter from "./lib/Counter.svelte";
 </script>
 
-<QueryClientProvider client={queryClient}>
-  <main>
-    <h1>TanStack Svelte Query Counter</h1>
-    <div class="card">
-      <Counter />
-    </div>
-    <p class="info">
-      Uses <code>createQuery</code> + <code>createMutation</code> with optimistic updates.
-      <br />
-      Svelte 5 runes: <code>$derived</code> for doubleCount.
-    </p>
-  </main>
-</QueryClientProvider>
+<main>
+  <h1>Svelte 5 Counter</h1>
+  <div class="card">
+    <Counter />
+  </div>
+  <p class="info">
+    Discriminated union state with optimistic updates.
+    <br />
+    Shared <code>.svelte.ts</code> module + <code>$state</code> /
+    <code>$derived</code>.
+  </p>
+</main>
 
 <style>
   main {

@@ -1,85 +1,40 @@
 <script lang="ts">
-  import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
-  import { fetchCount, updateCount } from './api';
+  import { counterStore } from "./counterState.svelte.js";
 
-  const queryClient = useQueryClient();
-
-  // Query: fetch the current count from our fake server
-  const count = createQuery(() => ({
-    queryKey: ['count'],
-    queryFn: fetchCount,
-  }));
-
-  // Local runes for derived state
-  let localCount = $derived(count.data ?? 0);
-  let doubleCount = $derived(localCount * 2);
-
-  // Mutation with optimistic updates
-  const mutation = createMutation(() => ({
-    mutationFn: updateCount,
-    onMutate: async (newCount: number) => {
-      // Cancel in-flight queries so they don't overwrite our optimistic update
-      await queryClient.cancelQueries({ queryKey: ['count'] });
-
-      // Snapshot the previous value
-      const previousCount = queryClient.getQueryData<number>(['count']);
-
-      // Optimistically set the new value
-      queryClient.setQueryData(['count'], newCount);
-
-      return { previousCount };
-    },
-    onError: (_err: unknown, _newCount: number, context: { previousCount?: number } | undefined) => {
-      // Roll back to the previous value on error
-      if (context?.previousCount !== undefined) {
-        queryClient.setQueryData(['count'], context.previousCount);
-      }
-    },
-    onSettled: () => {
-      // Refetch after error or success to ensure consistency
-      queryClient.invalidateQueries({ queryKey: ['count'] });
-    },
-  }));
-
-  function increment() {
-    mutation.mutate(localCount + 1);
-  }
-
-  function decrement() {
-    mutation.mutate(localCount - 1);
-  }
-
-  function reset() {
-    mutation.mutate(0);
-  }
+  let counter = $derived(counterStore.state);
 </script>
 
-<div class="counter">
-  {#if count.isLoading}
-    <p>Loading count...</p>
-  {:else if count.isError}
-    <p>Error: {count.error?.message}</p>
+<div class="counterer">
+  {#if counter.status === "loading"}
+    <p>Loading counter...</p>
+  {:else if counter.status === "error"}
+    <p>Error: {counter.error.message}</p>
   {:else}
-    <h2>Count: {localCount}</h2>
-    <h3>Double: {doubleCount}</h3>
+    <h2>counter: {counter.data}</h2>
+    <h3>Double: {counter.data * 2}</h3>
 
     <div class="buttons">
-      <button onclick={decrement} disabled={mutation.isPending}>-1</button>
-      <button onclick={reset} disabled={mutation.isPending}>Reset</button>
-      <button onclick={increment} disabled={mutation.isPending}>+1</button>
+      <button onclick={counter.decrement} disabled={counter.updating}>-1</button
+      >
+      <button onclick={counter.reset} disabled={counter.updating}>Reset</button>
+      <button onclick={counter.increment} disabled={counter.updating}>+1</button
+      >
     </div>
 
-    {#if mutation.isPending}
+    {#if counter.error}
+      <p class="status error">{counter.error}</p>
+    {/if}
+    {#if counter.updating}
       <p class="status pending">Updating...</p>
     {/if}
-    {#if count.isFetching}
+    {#if counter.syncing}
       <p class="status fetching">Syncing with server...</p>
     {/if}
   {/if}
 </div>
 
 <style>
-  .counter {
+  .counterer {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -133,5 +88,9 @@
 
   .fetching {
     color: #5bc0de;
+  }
+
+  .error {
+    color: #d9534f;
   }
 </style>
