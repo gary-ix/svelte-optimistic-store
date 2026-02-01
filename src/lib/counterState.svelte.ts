@@ -1,30 +1,12 @@
 import { Store } from "./optimisticStore.svelte";
-
-const fakeApi = {
-  serverCount: 0,
-  delay: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-  maybeFail() {
-    if (Math.random() < 0.5) throw new Error("Server error");
-  },
-  async fetch() {
-    await this.delay(200);
-    this.maybeFail();
-    return this.serverCount;
-  },
-  async update(n: number) {
-    await this.delay(200);
-    this.maybeFail();
-    this.serverCount = n;
-    return this.serverCount;
-  },
-};
+import { workerApi } from "./workerClient";
 
 export const counterStore = new Store({
-  fetch: () => fakeApi.fetch(),
+  fetch: () => workerApi.fetch(),
   mutations: (data, mutate) => ({
-    increment: () => mutate(data + 1, (n) => fakeApi.update(n)),
-    decrement: () => mutate(data - 1, (n) => fakeApi.update(n)),
-    reset: () => mutate(0, (n) => fakeApi.update(n)),
+    increment: () => mutate(data + 1, (n) => workerApi.update(n)),
+    decrement: () => mutate(data - 1, (n) => workerApi.update(n)),
+    reset: () => mutate(0, (n) => workerApi.update(n)),
   }),
   derived: (data) => ({
     double: data * 2,

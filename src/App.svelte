@@ -1,6 +1,6 @@
 <script lang="ts">
   import Counter from "./lib/Counter.svelte";
-  import SimpleCounter from "./lib/SimpleCounter.svelte";
+  //   import SimpleCounter from "./lib/SimpleCounter.svelte";
 </script>
 
 <main>
@@ -8,13 +8,13 @@
 
   <div class="cards">
     <div class="card">
-      <h2 class="card-title">Optimistic Store Counter</h2>
+      <h2 class="card-title">Counter 1</h2>
       <Counter />
     </div>
 
     <div class="card">
-      <h2 class="card-title">Pure Runes Counter</h2>
-      <SimpleCounter />
+      <h2 class="card-title">Counter 2</h2>
+      <Counter />
     </div>
   </div>
 
